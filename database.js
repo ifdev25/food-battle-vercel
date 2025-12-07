@@ -9,15 +9,27 @@ export async function initDb() {
     return dbInstance;
   }
 
+  // Use DATABASE_URL if available (Vercel standard), otherwise individual params
+  const connectionConfig = process.env.DATABASE_URL
+    ? {
+        connectionString: process.env.DATABASE_URL,
+        ssl: {
+          rejectUnauthorized: false
+        }
+      }
+    : {
+        host: process.env.DB_HOST || "aws-0-eu-central-1.pooler.supabase.com",
+        database: process.env.DB_NAME || "postgres",
+        user: process.env.DB_USER || "postgres.nysnwvkojoacqnjlxncm",
+        password: process.env.DB_PASSWORD,
+        port: parseInt(process.env.DB_PORT || "6543"),
+        ssl: {
+          rejectUnauthorized: false
+        }
+      };
+
   dbInstance = new Pool({
-    host: "aws-0-eu-central-1.pooler.supabase.com",
-    database: "postgres",
-    user: "postgres.nysnwvkojoacqnjlxncm",
-    password: process.env.DB_PASSWORD,
-    port: 6543,
-    ssl: {
-      rejectUnauthorized: false
-    },
+    ...connectionConfig,
     max: 1, // Limit connections for serverless
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
