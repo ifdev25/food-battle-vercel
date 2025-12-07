@@ -13,7 +13,6 @@ app.use(bodyParser.urlencoded({ extended: true }));
 const PORT = process.env.PORT || 3000;
 
 app.use(express.static("public"));
-initDb();
 
 function hash(str) {
   return crypto
@@ -38,25 +37,28 @@ function getRandomArbitrary(min, max) {
 app.get("/api/challenges/random", async (req, res) => {
   const db = await getDb();
   const remoteAddress = getRemoteAddress(req);
-  let challenge = await db.get(
+  let result = await db.query(
     `SELECT challenges.* FROM challenges
 WHERE NOT EXISTS
 (
   SELECT 1 FROM votes
   WHERE votes.challenge_id = challenges.id
-  AND votes.ip_address_hash = ?
+  AND votes.ip_address_hash = $1
 )
 ORDER BY RANDOM()
 LIMIT 1;`,
     [remoteAddress]
   );
 
+  let challenge = result.rows[0];
+
   if (!challenge) {
-    challenge = await db.get(
+    result = await db.query(
       `SELECT challenges.* FROM challenges
 ORDER BY RANDOM()
 LIMIT 1;`
     );
+    challenge = result.rows[0];
   }
 
   res.json(challenge);
@@ -76,29 +78,33 @@ app.post("/api/challenges/:challengeId/votes", async (req, res) => {
 
   const db = await getDb();
 
-  const previousVote = await db.get(
-    "SELECT 1 FROM votes WHERE challenge_id = ? AND ip_address_hash = ?",
+  const previousVoteResult = await db.query(
+    "SELECT 1 FROM votes WHERE challenge_id = $1 AND ip_address_hash = $2",
     [challengeId, remoteAddress]
   );
+
+  const previousVote = previousVoteResult.rows[0];
 
   console.log({ challengeId, previousVote });
 
   if (!previousVote) {
-    db.run(
-      `INSERT INTO votes (challenge_id, ip_address_hash, choice) VALUES (?, ?, ?)`,
+    await db.query(
+      `INSERT INTO votes (challenge_id, ip_address_hash, choice) VALUES ($1, $2, $3)`,
       [challengeId, remoteAddress, choice]
     );
   }
 
-  const result = await db.get(
-    `SELECT 
+  const votesResult = await db.query(
+    `SELECT
     COUNT(*) AS total_votes,
     SUM(CASE WHEN choice = 'left' THEN 1 ELSE 0 END) AS left_votes,
     SUM(CASE WHEN choice = 'right' THEN 1 ELSE 0 END) AS right_votes
 FROM votes
-WHERE challenge_id = ?;`,
+WHERE challenge_id = $1;`,
     [challengeId]
   );
+
+  const result = votesResult.rows[0];
 
   res.json({
     total: result.total_votes,
@@ -107,6 +113,12 @@ WHERE challenge_id = ?;`,
   });
 });
 
-app.listen(PORT, () => {
-  console.info(`App is running at http://localhost:${PORT}`);
-});
+// For local development
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(PORT, () => {
+    console.info(`App is running at http://localhost:${PORT}`);
+  });
+}
+
+// Export for Vercel
+export default app;
