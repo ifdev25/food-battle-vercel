@@ -1,11 +1,20 @@
 import pkg from "pg";
 const { Pool } = pkg;
+import { getMockDb } from "./database-mock.js";
 
 let dbInstance = null;
 let isInitialized = false;
 
 export async function initDb() {
   if (dbInstance) {
+    return dbInstance;
+  }
+
+  // Use mock database in development if DATABASE_URL is not set or connection fails
+  if (process.env.USE_MOCK_DB === 'true') {
+    console.log('🔧 Development mode: Using mock database');
+    dbInstance = await getMockDb();
+    isInitialized = true;
     return dbInstance;
   }
 
