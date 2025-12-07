@@ -1,7 +1,7 @@
 {
-  "name": "beginweb-workshop-solution",
+  "name": "food-battle",
   "version": "1.0.0",
-  "description": "",
+  "description": "Application de vote pour des duels culinaires - PostgreSQL + Vercel",
   "main": "index.js",
   "type": "module",
   "scripts": {
